@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Panel Banners</title>
+
+<style>
+
+body{
+font-family:Arial;
+background:#111;
+color:white;
+padding:20px;
+max-width:900px;
+margin:auto;
+}
+
+h2,h3{
+text-align:center;
+}
+
+input, textarea{
+width:100%;
+padding:12px;
+margin:6px 0;
+border:none;
+border-radius:6px;
+font-size:16px;
+}
+
+button{
+background:orange;
+border:none;
+padding:12px 16px;
+color:white;
+font-weight:bold;
+cursor:pointer;
+border-radius:6px;
+margin-top:6px;
+}
+
+button:hover{
+opacity:0.9;
+}
+
+.banner-item{
+background:#222;
+padding:15px;
+margin-top:15px;
+border-radius:8px;
+position:relative;
+}
+
+.banner-item img{
+width:100%;
+max-width:300px;
+border-radius:6px;
+}
+
+.botones{
+margin-top:10px;
+display:flex;
+gap:10px;
+flex-wrap:wrap;
+}
+
+.editar{
+background:#3498db;
+}
+
+.eliminar{
+background:#e74c3c;
+}
+
+.arriba, .abajo{
+background:#27ae60;
+padding:8px 12px;
+font-size:14px;
+margin:5px 2px;
+min-width:70px;
+border:none;
+color:white;
+font-weight:bold;
+cursor:pointer;
+border-radius:6px;
+}
+
+.arriba:hover, .abajo:hover{
+background:#2ecc71;
+}
+
+.orden-controls{
+display:flex;
+gap:5px;
+margin:10px 0;
+justify-content:center;
+flex-wrap:wrap;
+}
+
+.posicion{
+text-align:center;
+margin:10px 0;
+font-weight:bold;
+color:#f39c12;
+font-size:18px;
+}
+
+.modal{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.8);
+display:none;
+align-items:center;
+justify-content:center;
+padding:20px;
+z-index:1000;
+}
+
+.modal-content{
+background:#222;
+padding:20px;
+border-radius:10px;
+width:100%;
+max-width:500px;
+}
+
+@media(max-width:600px){
+
+body{
+padding:15px;
+}
+
+button{
+width:100%;
+}
+
+.arriba, .abajo{
+width:100%;
+margin:3px 0;
+}
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h2>Panel de Banners</h2>
+
+<input id="titulo" placeholder="Titulo banner">
+<textarea id="texto" placeholder="Texto"></textarea>
+<input id="imagen" placeholder="URL Imagen">
+<input id="link" placeholder="Link boton (si queda vacío usa WhatsApp)">
+<input id="boton" placeholder="Texto boton">
+
+<label>Fecha inicio</label>
+<input id="inicio" type="date">
+
+<label>Fecha fin</label>
+<input id="fin" type="date">
+
+<button onclick="guardarBanner()">Guardar Banner</button>
+
+<h3>Banners cargados</h3>
+
+<div id="lista"></div>
+
+<div class="modal" id="modalEditar">
+
+<div class="modal-content">
+
+<h3>Editar Banner</h3>
+
+<input id="editTitulo">
+<textarea id="editTexto"></textarea>
+<input id="editImagen">
+<input id="editLink">
+<input id="editBoton">
+<input id="editInicio" type="date">
+<input id="editFin" type="date">
+
+<button onclick="guardarEdicion()">Guardar cambios</button>
+<button onclick="cerrarModal()">Cancelar</button>
+
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+
+import { 
+getFirestore,
+collection,
+addDoc,
+getDocs,
+deleteDoc,
+doc,
+updateDoc,
+query,
+orderBy
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyCy-IaapWtimR9nRMF41itMiTu7KQGENH8",
+authDomain: "banners-b38c2.firebaseapp.com",
+projectId: "banners-b38c2",
+storageBucket: "banners-b38c2.firebasestorage.app",
+messagingSenderId: "819293802396",
+appId: "1:819293802396:web:f643478890389dc7778259"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let editId = null;
+
+/* 🔥 NORMALIZAR ORDEN */
+async function normalizarOrden(){
+const q = query(collection(db, "banners"), orderBy("orden", "asc"));
+const snapshot = await getDocs(q);
+
+let i = 1;
+for (const docu of snapshot.docs) {
+    await updateDoc(doc(db, "banners", docu.id), {
+        orden: i
+    });
+    i++;
+}
+}
+
+/* GUARDAR */
+async function guardarBanner(){
+
+let titulo = document.getElementById("titulo").value;
+let texto = document.getElementById("texto").value;
+let imagen = document.getElementById("imagen").value;
+let link = document.getElementById("link").value;
+let boton = document.getElementById("boton").value;
+let inicio = document.getElementById("inicio").value;
+let fin = document.getElementById("fin").value;
+
+if(link.trim() === ""){
+link = "https://wa.me/5493774444247";
+}
+
+const snapshot = await getDocs(collection(db, "banners"));
+const nuevoOrden = snapshot.size + 1;
+
+await addDoc(collection(db,"banners"),{
+titulo,
+texto,
+imagen,
+link,
+boton,
+inicio,
+fin,
+orden: nuevoOrden
+});
+
+await normalizarOrden();
+
+alert("Banner guardado");
+
+limpiarFormulario();
+cargarBanners();
+}
+
+window.guardarBanner = guardarBanner;
+
+function limpiarFormulario(){
+document.getElementById("titulo").value = "";
+document.getElementById("texto").value = "";
+document.getElementById("imagen").value = "";
+document.getElementById("link").value = "";
+document.getElementById("boton").value = "";
+document.getElementById("inicio").value = "";
+document.getElementById("fin").value = "";
+}
+
+/* CARGAR */
+async function cargarBanners(){
+
+await normalizarOrden();
+
+const lista = document.getElementById("lista");
+lista.innerHTML = "";
+
+const q = query(collection(db, "banners"), orderBy("orden", "asc"));
+const querySnapshot = await getDocs(q);
+
+querySnapshot.forEach((docu) => {
+const data = docu.data();
+
+lista.innerHTML += `
+<div class="banner-item">
+<img src="${data.imagen}">
+<h3>${data.titulo}</h3>
+<p>${data.texto}</p>
+<div class="posicion">Posición: ${data.orden}</div>
+
+<div class="orden-controls">
+<button class="arriba" onclick="moverBanner('${docu.id}', 'arriba')">⬆ ARRIBA</button>
+<button class="abajo" onclick="moverBanner('${docu.id}', 'abajo')">⬇ ABAJO</button>
+</div>
+
+<div class="botones">
+<button class="editar" onclick="editar('${docu.id}','${data.titulo.replace(/'/g,"\\'")}','${data.texto.replace(/'/g,"\\'")}','${data.imagen}','${data.link}','${data.boton}','${data.inicio}','${data.fin}')">Editar</button>
+<button class="eliminar" onclick="eliminar('${docu.id}')">Eliminar</button>
+</div>
+</div>
+`;
+});
+
+}
+
+window.cargarBanners = cargarBanners;
+
+/* MOVER */
+async function moverBanner(id, direccion){
+
+const q = query(collection(db, "banners"), orderBy("orden", "asc"));
+const snapshot = await getDocs(q);
+
+let banners = snapshot.docs.map(doc => ({
+id: doc.id,
+orden: doc.data().orden
+}));
+
+const index = banners.findIndex(b => b.id === id);
+
+if (direccion === "arriba" && index > 0) {
+    let temp = banners[index].orden;
+    banners[index].orden = banners[index - 1].orden;
+    banners[index - 1].orden = temp;
+}
+
+if (direccion === "abajo" && index < banners.length - 1) {
+    let temp = banners[index].orden;
+    banners[index].orden = banners[index + 1].orden;
+    banners[index + 1].orden = temp;
+}
+
+for (const b of banners) {
+    await updateDoc(doc(db, "banners", b.id), {
+        orden: b.orden
+    });
+}
+
+await normalizarOrden();
+
+cargarBanners();
+}
+
+window.moverBanner = moverBanner;
+
+/* ELIMINAR */
+async function eliminar(id){
+
+if(confirm("¿Eliminar este banner?")){
+await deleteDoc(doc(db,"banners",id));
+
+await normalizarOrden();
+
+alert("Banner eliminado");
+cargarBanners();
+}
+
+}
+
+window.eliminar = eliminar;
+
+/* EDITAR */
+function editar(id,titulo,texto,imagen,link,boton,inicio,fin){
+
+editId = id;
+
+document.getElementById("editTitulo").value = titulo;
+document.getElementById("editTexto").value = texto;
+document.getElementById("editImagen").value = imagen;
+document.getElementById("editLink").value = link;
+document.getElementById("editBoton").value = boton;
+document.getElementById("editInicio").value = inicio;
+document.getElementById("editFin").value = fin;
+
+document.getElementById("modalEditar").style.display="flex";
+
+}
+
+window.editar = editar;
+
+function cerrarModal(){
+document.getElementById("modalEditar").style.display="none";
+}
+
+window.cerrarModal = cerrarModal;
+
+/* GUARDAR EDICION */
+async function guardarEdicion(){
+
+await updateDoc(doc(db,"banners",editId),{
+titulo:document.getElementById("editTitulo").value,
+texto:document.getElementById("editTexto").value,
+imagen:document.getElementById("editImagen").value,
+link:document.getElementById("editLink").value,
+boton:document.getElementById("editBoton").value,
+inicio:document.getElementById("editInicio").value,
+fin:document.getElementById("editFin").value
+});
+
+alert("Banner actualizado");
+
+cerrarModal();
+cargarBanners();
+
+}
+
+window.guardarEdicion = guardarEdicion;
+
+/* INIT */
+cargarBanners();
+
+</script>
+
+</body>
+</html>
